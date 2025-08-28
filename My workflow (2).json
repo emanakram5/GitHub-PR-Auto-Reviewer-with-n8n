@@ -1,0 +1,243 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "owner": {
+          "__rl": true,
+          "value": "emanakram5",
+          "mode": "list",
+          "cachedResultName": "emanakram5",
+          "cachedResultUrl": "https://github.com/emanakram5"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "passwordGame",
+          "mode": "list",
+          "cachedResultName": "passwordGame",
+          "cachedResultUrl": "https://github.com/emanakram5/passwordGame"
+        },
+        "events": [
+          "pull_request"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [48, -144],
+      "id": "be676c58-9abd-46d7-bd8a-76bd15c36904",
+      "name": "Github Trigger",
+      "webhookId": "f7273caf-64bc-45a2-b91a-3ada44dcf8c1",
+      "credentials": {
+        "githubOAuth2Api": {
+          "id": "***REMOVED***",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.github.com/repos/{{ $json.body.pull_request.head.repo.full_name }}/pulls/{{ $json.body.number }}/files",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [208, 0],
+      "id": "fde73dd6-8450-43b6-adf3-c11407f91809",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "/* ... same code ... */"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [416, 0],
+      "id": "54f3fb7d-8c1d-442a-a501-25219fc1023a",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=REPO: {{$json.repo}}\n  PR: #{{$json.prNumber}} ({{$json.prTitle}})\n  FILE: {{$json.file}}\n  DIFF CHUNK #{{$json.chunkIndex}}:\n\n  {{$json.patchChunk}}"
+            },
+            {
+              "content": "You are a senior code reviewer. Return strict JSON: { \"summary\": \"...\", \"risks\": [ { \"type\": \"security|performance|bug|style\", \"explanation\": \"...\" } ], \"suggestions\": [ \"...\" ], \"inline\": [ { \"comment\": \"...\", \"severity\": \"minor|major|critical\" } ] } Keep it concise. Only comment on lines present in the diff chunk.",
+              "role": "system"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [640, 16],
+      "id": "458ea337-0e25-4a6e-ba83-f485c5312279",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "***REMOVED***",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.github.com/repos/{{ $json.body.pull_request.user.login }}/{{ $json.body.pull_request.head.repo.name }}/pulls/{{ $json.body.pull_request.number }}/reviews",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Accept", "value": "application/vnd.github+json" },
+            { "name": "Authorization", "value": "Bearer ***REMOVED***" },
+            { "name": "X-GitHub-Api-Version", "value": "2022-11-28" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"body\": \"{{ $json.grouped[\\\"chunk-0\\\"].summaries }}\" }",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1584, 32],
+      "id": "35aa114f-382e-4211-8117-35289a6d0ffd",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "value": "***REMOVED***" },
+        "sheetName": { "value": "Sheet1" },
+        "columns": { "value": { "PR Title": "...", "Author": "...", "AI Review": "...", "Date": "..." } },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1792, 32],
+      "id": "f41a7a64-e644-4176-bb9b-f83cb5129b3e",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "***REMOVED***",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+   "connections": {
+    "Github Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "cfa162e1-0f15-4047-8336-5fe53c408bac",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e0ecadd9d520ea20db24c787a56136619f3c7ea52192aca472b524a7169bd200"
+  },
+  "id": "IUXzDaQftfSjGRvn",
+  "tags": []
+}
